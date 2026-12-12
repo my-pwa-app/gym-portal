@@ -2,28 +2,39 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#0f172a" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Gym Portal" />
+  <link rel="manifest" href="/manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="/icon.svg" />
+  <link rel="apple-touch-icon" href="/icon.svg" />
   <title>Gym Portal - Login</title>
   <style>
     :root {
       --bg: #0f172a; --card: #1e293b; --text: #f8fafc; --muted: #94a3b8;
       --accent: #38bdf8; --accent-hover: #0284c7; --border: #334155;
     }
-    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
-    body { margin: 0; background: var(--bg); color: var(--text); padding: 20px; }
-    .card {
-      background: var(--card); border: 1px solid var(--border); border-radius: 12px;
-      padding: 24px; max-width: 440px; margin: 40px auto;
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; -webkit-tap-highlight-color: transparent; }
+    body {
+      margin: 0; background: var(--bg); color: var(--text); padding: 16px;
+      min-height: 100dvh; display: flex; align-items: center; justify-content: center;
     }
-    h2 { margin-top: 0; }
+    .card {
+      background: var(--card); border: 1px solid var(--border); border-radius: 14px;
+      padding: 22px 18px; width: 100%; max-width: 440px;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
+    }
+    h2 { margin-top: 0; font-size: 1.4rem; }
     .muted { color: var(--muted); font-size: 0.88rem; }
     input, button {
-      padding: 10px 12px; border-radius: 8px; border: 1px solid var(--border);
-      background: #0f172a; color: var(--text); margin: 5px 0 10px; width: 100%; font-size: 0.92rem;
+      padding: 12px 14px; border-radius: 10px; border: 1px solid var(--border);
+      background: #0f172a; color: var(--text); margin: 5px 0 12px; width: 100%; font-size: 16px;
     }
     button {
       background: var(--accent); color: #0f172a; font-weight: 600;
-      cursor: pointer; border: none; width: 100%; padding: 11px 16px;
+      cursor: pointer; border: none; width: 100%; min-height: 46px;
     }
     button:hover { background: var(--accent-hover); color: #fff; }
     button.google-btn {
@@ -31,6 +42,10 @@
       display: flex; align-items: center; justify-content: center; gap: 8px; margin-top: 10px;
     }
     button.google-btn:hover { background: #e2e8f0; color: #0f172a; }
+    button.install-btn {
+      background: rgba(56, 189, 248, 0.16); color: var(--accent);
+      border: 1px solid var(--accent); margin-top: 4px;
+    }
     .divider {
       display: flex; align-items: center; text-align: center; color: var(--muted);
       font-size: 0.82rem; margin: 14px 0 6px;
@@ -40,6 +55,7 @@
     }
     .divider span { padding: 0 10px; }
     .err { color: #f87171; margin-top: 10px; font-size: 0.88rem; }
+    .hidden { display: none !important; }
   </style>
 </head>
 <body>
@@ -48,10 +64,10 @@
     <p class="muted">Whitelisted Email &amp; Password හෝ Google Account හරහා Log වන්න.</p>
 
     <label class="muted">Email</label>
-    <input type="email" id="auth-email" placeholder="name@gym.com" />
+    <input type="email" id="auth-email" placeholder="name@gym.com" autocomplete="email" />
 
     <label class="muted">Password</label>
-    <input type="password" id="auth-password" placeholder="••••••••" />
+    <input type="password" id="auth-password" placeholder="••••••••" autocomplete="current-password" />
 
     <button id="btn-login" type="button">Log In</button>
 
@@ -61,9 +77,33 @@
       <span>G</span> Continue with Google
     </button>
 
+    <button id="btn-install-pwa" class="install-btn hidden" type="button">
+      📲 Install App on Phone
+    </button>
+
     <p id="auth-msg" class="muted" style="margin-top: 10px;"></p>
     <p id="auth-err" class="err"></p>
   </div>
+
+  <script>
+    if ("serviceWorker" in navigator) {
+      navigator.serviceWorker.register("/sw.js").catch(() => {});
+    }
+    let deferredPrompt = null;
+    const installBtn = document.getElementById("btn-install-pwa");
+    window.addEventListener("beforeinstallprompt", (e) => {
+      e.preventDefault();
+      deferredPrompt = e;
+      installBtn.classList.remove("hidden");
+    });
+    installBtn.addEventListener("click", async () => {
+      if (!deferredPrompt) return;
+      deferredPrompt.prompt();
+      await deferredPrompt.userChoice;
+      deferredPrompt = null;
+      installBtn.classList.add("hidden");
+    });
+  </script>
 
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
