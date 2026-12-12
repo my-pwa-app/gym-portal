@@ -2,7 +2,14 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#0f172a" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Gym Portal" />
+  <link rel="manifest" href="/manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="/icon.svg" />
+  <link rel="apple-touch-icon" href="/icon.svg" />
   <title>Trainer Dashboard - Gym System</title>
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
   <style>
@@ -11,25 +18,28 @@
       --accent: #38bdf8; --accent-hover: #0284c7; --border: #334155;
       --success: #22c55e; --warn: #f59e0b; --danger: #ef4444;
     }
-    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
-    body { margin: 0; background: var(--bg); color: var(--text); padding: 20px; }
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; -webkit-tap-highlight-color: transparent; }
+    body { margin: 0; background: var(--bg); color: var(--text); padding: 12px; }
     .container { max-width: 1240px; margin: 0 auto; }
     .card {
-      background: var(--card); border: 1px solid var(--border); border-radius: 12px;
-      padding: 20px; margin-bottom: 20px;
+      background: var(--card); border: 1px solid var(--border); border-radius: 14px;
+      padding: 16px; margin-bottom: 16px;
     }
     .notif-top-card {
       border: 1px solid var(--accent);
       background: linear-gradient(180deg, rgba(56,189,248,0.08), var(--card));
     }
-    h2, h3, h4 { margin-top: 0; }
+    h2 { font-size: 1.25rem; margin-top: 0; }
+    h3 { font-size: 1.06rem; margin-top: 0; }
+    h4 { margin-top: 0; }
     .muted { color: var(--muted); font-size: 0.85rem; }
     input, select, button {
-      padding: 8px 11px; border-radius: 8px; border: 1px solid var(--border);
-      background: #0f172a; color: var(--text); margin: 4px 0; font-size: 0.88rem;
+      padding: 10px 12px; border-radius: 10px; border: 1px solid var(--border);
+      background: #0f172a; color: var(--text); margin: 4px 0; font-size: 16px;
     }
     button {
       background: var(--accent); color: #0f172a; font-weight: 600; cursor: pointer; border: none;
+      min-height: 42px; font-size: 0.88rem;
     }
     button:hover { background: var(--accent-hover); color: #fff; }
     button.secondary { background: transparent; color: var(--text); border: 1px solid var(--border); }
@@ -38,9 +48,10 @@
     button.success:hover { background: #16a34a; color: #fff; }
     button.warn { background: var(--warn); color: #1c1917; }
     button.danger { background: var(--danger); color: #fff; }
-    .row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
-    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(360px, 1fr)); gap: 20px; }
-    table { width: 100%; border-collapse: collapse; margin-top: 10px; }
+    .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; }
+    .table-wrap { width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; margin-top: 8px; }
+    table { width: 100%; border-collapse: collapse; min-width: 420px; }
     th, td { border-bottom: 1px solid var(--border); padding: 8px; text-align: left; font-size: 0.85rem; }
     .badge {
       display: inline-block; padding: 3px 9px; border-radius: 999px; font-size: 0.74rem; font-weight: 600;
@@ -66,13 +77,37 @@
     }
     .modal-backdrop {
       position: fixed; inset: 0; background: rgba(2, 6, 23, 0.78);
-      display: flex; align-items: center; justify-content: center; z-index: 9999; padding: 18px;
+      display: flex; align-items: center; justify-content: center; z-index: 9999; padding: 16px;
     }
     .modal-box {
       background: var(--card); border: 1px solid var(--accent); border-radius: 14px;
       max-width: 440px; width: 100%; padding: 20px;
     }
     .hidden { display: none !important; }
+
+    @media (max-width: 640px) {
+      .topbar > .row { width: 100%; }
+      .topbar > .row button { flex: 1; font-size: 0.8rem; padding: 9px 8px; }
+      .card .row > input,
+      .card .row > select,
+      .card .row > button,
+      .card form.row > input,
+      .card form.row > select,
+      .card form.row > button {
+        flex: 1 1 100%;
+        width: 100% !important;
+        max-width: 100% !important;
+      }
+      .ex-row .ex-sets,
+      .ex-row .ex-reps {
+        flex: 1 1 45% !important;
+        width: auto !important;
+      }
+      .ex-row button.danger {
+        flex: 0 0 auto !important;
+        width: auto !important;
+      }
+    }
   </style>
 </head>
 <body>
@@ -84,6 +119,7 @@
         <span class="badge">TRAINER</span>
       </div>
       <div class="row">
+        <button type="button" id="btn-install-pwa" class="secondary hidden">📲 Install App</button>
         <button type="button" id="btn-toggle-create-acc" class="success">+ Create New Account</button>
         <button type="button" id="btn-toggle-whitelist" class="secondary">✉️ Email Whitelist</button>
         <button id="btn-logout" class="secondary">Log Out</button>
@@ -118,12 +154,14 @@
         <button type="button" id="btn-add-whitelist">Add to Whitelist</button>
         <span id="whitelist-status" class="muted"></span>
       </div>
-      <table>
-        <thead>
-          <tr><th>Whitelisted Email</th><th>Added At</th><th>Action</th></tr>
-        </thead>
-        <tbody id="whitelist-tbody"></tbody>
-      </table>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>Whitelisted Email</th><th>Added At</th><th>Action</th></tr>
+          </thead>
+          <tbody id="whitelist-tbody"></tbody>
+        </table>
+      </div>
     </div>
 
     <!-- TOP SECTION: NOTIFICATIONS WITH EXPIRY TIME + REMOVE ANYTIME -->
@@ -174,12 +212,14 @@
         <span id="att-msg" class="muted"></span>
       </div>
       <p class="muted" style="margin: 8px 0 0;">* Remove කළ විට Member ගේ Confirmation ලැබුණු පසු Record එක Delete වේ.</p>
-      <table>
-        <thead>
-          <tr><th>Date</th><th>Check-In</th><th>Check-Out</th><th>Status / Action</th></tr>
-        </thead>
-        <tbody id="att-tbody"></tbody>
-      </table>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>Date</th><th>Check-In</th><th>Check-Out</th><th>Status / Action</th></tr>
+          </thead>
+          <tbody id="att-tbody"></tbody>
+        </table>
+      </div>
     </div>
 
     <!-- FULL DAY SCHEDULE EDITOR + COPY FROM ANOTHER MEMBER + CUSTOMIZE -->
@@ -243,12 +283,14 @@
 
         <canvas id="trainer-chart" height="150" style="margin-top: 12px;"></canvas>
 
-        <table>
-          <thead>
-            <tr><th>Date</th><th>Weight</th><th>Waist</th><th>Delete</th></tr>
-          </thead>
-          <tbody id="prog-tbody"></tbody>
-        </table>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>Date</th><th>Weight</th><th>Waist</th><th>Delete</th></tr>
+            </thead>
+            <tbody id="prog-tbody"></tbody>
+          </table>
+        </div>
       </div>
 
       <!-- MONTHLY PAYMENTS -->
@@ -264,12 +306,14 @@
           <button type="submit">Add Payment</button>
         </form>
         <p class="muted" style="margin: 6px 0 0;">* Edit හෝ Remove කළ විට Member ගේ Approval ලැබුණු පසු Apply/Delete වේ.</p>
-        <table>
-          <thead>
-            <tr><th>Month</th><th>Amount</th><th>Status</th><th>Actions</th></tr>
-          </thead>
-          <tbody id="payments-tbody"></tbody>
-        </table>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>Month</th><th>Amount</th><th>Status</th><th>Actions</th></tr>
+            </thead>
+            <tbody id="payments-tbody"></tbody>
+          </table>
+        </div>
       </div>
     </div>
   </div>
@@ -293,6 +337,26 @@
       </div>
     </div>
   </div>
+
+  <script>
+    if ("serviceWorker" in navigator) {
+      navigator.serviceWorker.register("/sw.js").catch(() => {});
+    }
+    let deferredPrompt = null;
+    const installBtn = document.getElementById("btn-install-pwa");
+    window.addEventListener("beforeinstallprompt", (e) => {
+      e.preventDefault();
+      deferredPrompt = e;
+      installBtn.classList.remove("hidden");
+    });
+    installBtn.addEventListener("click", async () => {
+      if (!deferredPrompt) return;
+      deferredPrompt.prompt();
+      await deferredPrompt.userChoice;
+      deferredPrompt = null;
+      installBtn.classList.add("hidden");
+    });
+  </script>
 
   <script type="module">
     import { initializeApp, deleteApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
@@ -1072,3 +1136,29 @@
   </script>
 </body>
 </html>
+```[cite: 2]
+
+---
+
+### PWA Files (Project Root එකේ තිබිය යුතු Files 3)
+
+1. **`manifest.json`**
+```json
+{
+  "name": "Gym Portal System",
+  "short_name": "Gym Portal",
+  "start_url": "/index.html",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#0f172a",
+  "theme_color": "#0f172a",
+  "orientation": "portrait-primary",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
