@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Gym Portal - Login</title>
+  <style>
+    :root {
+      --bg: #0f172a; --card: #1e293b; --text: #f8fafc; --muted: #94a3b8;
+      --accent: #38bdf8; --accent-hover: #0284c7; --border: #334155;
+    }
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body { margin: 0; background: var(--bg); color: var(--text); padding: 20px; }
+    .card {
+      background: var(--card); border: 1px solid var(--border); border-radius: 12px;
+      padding: 24px; max-width: 440px; margin: 40px auto;
+    }
+    h2 { margin-top: 0; }
+    .muted { color: var(--muted); font-size: 0.88rem; }
+    input, button {
+      padding: 10px 12px; border-radius: 8px; border: 1px solid var(--border);
+      background: #0f172a; color: var(--text); margin: 5px 0 10px; width: 100%; font-size: 0.92rem;
+    }
+    button {
+      background: var(--accent); color: #0f172a; font-weight: 600;
+      cursor: pointer; border: none; width: 100%; padding: 11px 16px;
+    }
+    button:hover { background: var(--accent-hover); color: #fff; }
+    button.google-btn {
+      width: 100%; background: #ffffff; color: #0f172a; font-weight: 700;
+      display: flex; align-items: center; justify-content: center; gap: 8px; margin-top: 10px;
+    }
+    button.google-btn:hover { background: #e2e8f0; color: #0f172a; }
+    .divider {
+      display: flex; align-items: center; text-align: center; color: var(--muted);
+      font-size: 0.82rem; margin: 14px 0 6px;
+    }
+    .divider::before, .divider::after {
+      content: ""; flex: 1; border-bottom: 1px solid var(--border);
+    }
+    .divider span { padding: 0 10px; }
+    .err { color: #f87171; margin-top: 10px; font-size: 0.88rem; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h2>🏋️ Gym Portal Login</h2>
+    <p class="muted">Whitelisted Email &amp; Password හෝ Google Account හරහා Log වන්න.</p>
+
+    <label class="muted">Email</label>
+    <input type="email" id="auth-email" placeholder="name@gym.com" />
+
+    <label class="muted">Password</label>
+    <input type="password" id="auth-password" placeholder="••••••••" />
+
+    <button id="btn-login" type="button">Log In</button>
+
+    <div class="divider"><span>OR</span></div>
+
+    <button id="btn-google" class="google-btn" type="button">
+      <span>G</span> Continue with Google
+    </button>
+
+    <p id="auth-msg" class="muted" style="margin-top: 10px;"></p>
+    <p id="auth-err" class="err"></p>
+  </div>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+    import {
+      getAuth, signInWithEmailAndPassword,
+      GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged
+    } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+    import {
+      getFirestore, doc, setDoc, getDoc, collection, query, where, getDocs
+    } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyCa1ZVYWxG8UHlD7ttBtMpsq2Yr_x3doho",
+      authDomain: "gym-system-f00a0.firebaseapp.com",
+      projectId: "gym-system-f00a0",
+      storageBucket: "gym-system-f00a0.firebasestorage.app",
+      messagingSenderId: "530749296822",
+      appId: "1:530749296822:web:61d5884fbbd305eec65617",
+      measurementId: "G-E8BQ7JSWVQ"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const auth = getAuth(app);
+    const db = getFirestore(app);
+    const googleProvider = new GoogleAuthProvider();
+
+    const msgEl = document.getElementById("auth-msg");
+    const errEl = document.getElementById("auth-err");
+
+    function generateMemberId(uid) {
+      const suffix = (uid || "").replace(/[^a-zA-Z0-9]/g, "").slice(-5).toUpperCase() || "001";
+      return `GYM-${suffix}`;
+    }
+
+    async function isEmailWhitelisted(email, uid) {
+      const normalized = (email || "").trim().toLowerCase();
+      if (!normalized) return false;
+
+      // Check existing user profile role (existing trainer/admin or pre-created user)
+      const userSnap = await getDoc(doc(db, "users", uid));
+      if (userSnap.exists()) {
+        const uData = userSnap.data();
+        if (uData.role === "admin" || uData.role === "trainer") return true;
+        if (uData.whitelisted === true) return true;
+      }
+
+      // Check allowed_emails whitelist collection
+      const qSnap = await getDocs(query(collection(db, "allowed_emails"), where("email", "==", normalized)));
+      return !qSnap.empty;
+    }
+
+    async function redirectByRole(user) {
+      errEl.textContent = "";
+      const email = (user.email || "").trim().toLowerCase();
+      const allowed = await isEmailWhitelisted(email, user.uid);
+
+      if (!allowed) {
+        msgEl.textContent = "";
+        errEl.textContent = `Access Denied: "${email}" Whitelist කර නොමැත. Trainer සමඟ සම්බන්ධ වන්න.`;
+        await signOut(auth);
+        return;
+      }
+
+      const userRef = doc(db, "users", user.uid);
+      const snap = await getDoc(userRef);
+
+      let data;
+      if (snap.exists()) {
+        data = snap.data();
+        if (!data.memberCode && (data.role !== "admin" && data.role !== "trainer")) {
+          const code = generateMemberId(user.uid);
+          await setDoc(userRef, { memberCode: code }, { merge: true });
+          data.memberCode = code;
+        }
+      } else {
+        data = {
+          memberCode: generateMemberId(user.uid),
+          name: user.displayName || email.split("@")[0] || "Member",
+          email,
+          role: "member",
+          heightCm: 170,
+          photoUrl: user.photoURL || "",
+          disabled: false,
+          createdAt: new Date().toISOString()
+        };
+        await setDoc(userRef, data);
+      }
+
+      if (data.disabled === true) {
+        msgEl.textContent = "";
+        errEl.textContent = "ඔබගේ ගිණුම Trainer විසින් තාවකාලිකව Disable කර ඇත.";
+        await signOut(auth);
+        return;
+      }
+
+      if (data.role === "admin" || data.role === "trainer") {
+        window.location.href = "trainer.html";
+      } else {
+        window.location.href = "member.html";
+      }
+    }
+
+    document.getElementById("btn-login").addEventListener("click", async () => {
+      errEl.textContent = "";
+      msgEl.textContent = "Checking whitelist & logging in...";
+      try {
+        const cred = await signInWithEmailAndPassword(
+          auth,
+          document.getElementById("auth-email").value.trim(),
+          document.getElementById("auth-password").value
+        );
+        await redirectByRole(cred.user);
+      } catch (e) {
+        msgEl.textContent = "";
+        errEl.textContent = e.message;
+      }
+    });
+
+    document.getElementById("btn-google").addEventListener("click", async () => {
+      errEl.textContent = "";
+      msgEl.textContent = "Signing in with Google...";
+      try {
+        const result = await signInWithPopup(auth, googleProvider);
+        await redirectByRole(result.user);
+      } catch (e) {
+        msgEl.textContent = "";
+        errEl.textContent = e.message;
+      }
+    });
+
+    onAuthStateChanged(auth, (user) => {
+      if (user) redirectByRole(user);
+    });
+  </script>
+</body>
+</html>
